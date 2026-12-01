@@ -1,6 +1,10 @@
 {
     "rewrites": [
         {
+            "source": "/api/:path*",
+            "destination": "https://spirit-scroll-api.rivai22purba.workers.dev/api/:path*"
+        },
+        {
             "source": "/(.*)",
             "destination": "/index.html"
         }
