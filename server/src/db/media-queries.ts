@@ -76,7 +76,7 @@ export async function getMediaStats(
 ): Promise<MediaStats> {
     const where = buildMediaWhere(filters);
 
-    const [aggregateRows, latestUpdates] = await Promise.all([
+    const [aggregateRows, typeRows, latestUpdates] = await Promise.all([
         db
             .select({
                 total: sql<number>`COUNT(*)`.mapWith(Number),
@@ -86,13 +86,19 @@ export async function getMediaStats(
                 ON_HOLD: countWhere(statusCondition("ON_HOLD")),
                 DROPPED: countWhere(statusCondition("DROPPED")),
                 PLAN_TO_READ: countWhere(statusCondition("PLAN_TO_READ")),
-                MANHUA: countWhere(eq(media.type, "MANHUA")),
-                DONGHUA: countWhere(eq(media.type, "DONGHUA")),
                 chaptersRead: sql<number>`COALESCE(SUM(${media.currentChapter}), 0)`.mapWith(Number),
                 withUpdates: countWhere(sql`${media.latestReleasedChapter} > ${media.currentChapter}`),
             })
             .from(media)
             .where(where),
+        // Type counts ignore the type filter, so the type not selected keeps its real count
+        db
+            .select({
+                MANHUA: countWhere(eq(media.type, "MANHUA")),
+                DONGHUA: countWhere(eq(media.type, "DONGHUA")),
+            })
+            .from(media)
+            .where(buildMediaWhere({ search: filters.search })),
         db
             .select({
                 id: media.id,
@@ -107,10 +113,11 @@ export async function getMediaStats(
             .limit(5),
     ]);
 
-    const { total, chaptersRead, withUpdates, ...counts } = aggregateRows[0] ?? {
+    const { total, chaptersRead, withUpdates, ...statusCounts } = aggregateRows[0] ?? {
         total: 0, chaptersRead: 0, withUpdates: 0,
-        READING: 0, WATCHING: 0, COMPLETED: 0, ON_HOLD: 0, DROPPED: 0, PLAN_TO_READ: 0, MANHUA: 0, DONGHUA: 0,
+        READING: 0, WATCHING: 0, COMPLETED: 0, ON_HOLD: 0, DROPPED: 0, PLAN_TO_READ: 0,
     };
+    const counts = { ...statusCounts, ...(typeRows[0] ?? { MANHUA: 0, DONGHUA: 0 }) };
 
     return { total, counts, chaptersRead, withUpdates, latestUpdates };
 }

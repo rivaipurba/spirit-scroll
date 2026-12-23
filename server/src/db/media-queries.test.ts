@@ -143,6 +143,16 @@ describe("getMediaStats", () => {
         expect(stats.counts.MANHUA + stats.counts.DONGHUA).toBe(stats.total);
     });
 
+    it("keeps both type counts when a type is selected, narrowed only by search", async () => {
+        for (const search of [undefined, "completed"]) {
+            for (const type of ["MANHUA", "DONGHUA"] as const) {
+                const { counts } = await getMediaStats(db, { type, search });
+                expect(counts.MANHUA).toBe((await titles({ type: "MANHUA", search })).length);
+                expect(counts.DONGHUA).toBe((await titles({ type: "DONGHUA", search })).length);
+            }
+        }
+    });
+
     it("sums chapters read and counts entries with updates", async () => {
         const stats = await getMediaStats(db);
         const chapters = FIXTURE.reduce((sum, r) => sum + (r.currentChapter ?? 0), 0);
